@@ -272,7 +272,7 @@ const CONFIG = {
 
 // Test-Funktion „Alle Gerichte löschen“ in den Einstellungen – später auf false setzen
 const SHOW_DELETE_ALL = true;
-const APP_VERSION = '2026-12-07.1';
+const APP_VERSION = '2026-12-07.2';
 const SLOTS = [['mittag', 'Mittag'], ['abend', 'Abend']];
 const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe'];
 const CAT_GROUPS = [
@@ -433,27 +433,36 @@ async function loadPlan() {
   state.plan = {}; for (const e of await store.plan(from, to)) state.plan[e.day + '|' + e.slot] = normEntry(e);
   await loadExtras([iso(state.week), iso(mondayOf(new Date()))]);
 }
-// „Weiteres hinzufügen“ der Einkaufsliste: gemeinsam gespeichert (app_settings, Schlüssel extra.<Montag>)
-state.extras = {};
+// Einkaufsliste pro Woche, gemeinsam gespeichert (app_settings, Schlüssel <art>.<Montag>):
+//   extra = „Weiteres hinzufügen“, have = „schon zu Hause“, spice = ausgewählte Gewürze/Optionales
+const WEEK_LISTS = ['extra', 'have', 'spice'];
+state.wl = {};
 async function loadExtras(weeks) {
-  for (const w of [...new Set(weeks)]) {
-    let list = (await store.getSetting('extra.' + w)) || [];
+  for (const w of [...new Set(weeks)]) for (const kind of WEEK_LISTS) {
+    const key = kind + '.' + w, lkey = 'ep.' + kind + '.' + w;
+    let list = store.mode === 'cloud' ? ((await store.getSetting(key)) || []) : ls.get(lkey, []);
     // früher nur auf diesem Gerät gespeichert → einmalig mit übernehmen
-    const local = ls.get('ep.extra.' + w, []);
-    if (local.length && store.mode === 'cloud') {
+    const local = store.mode === 'cloud' ? ls.get(lkey, []) : [];
+    if (local.length) {
       const merged = [...new Set([...list, ...local])];
-      if (merged.length !== list.length) { await store.setSetting('extra.' + w, merged); list = merged; }
-      try { localStorage.removeItem('ep.extra.' + w); } catch {}
-    } else if (store.mode !== 'cloud') list = local;
-    state.extras[w] = list;
+      if (merged.length !== list.length) { await store.setSetting(key, merged); list = merged; }
+      try { localStorage.removeItem(lkey); } catch {}
+    }
+    state.wl[key] = list;
   }
 }
-const getExtras = w => state.extras[w] || [];
-async function setExtras(w, list) {
-  state.extras[w] = list;
-  if (store.mode === 'cloud') await guard(() => store.setSetting('extra.' + w, list));
-  else ls.set('ep.extra.' + w, list);
+const getList = (kind, w) => state.wl[kind + '.' + w] || [];
+async function setList(kind, w, list) {
+  state.wl[kind + '.' + w] = list;
+  if (store.mode === 'cloud') await guard(() => store.setSetting(kind + '.' + w, list));
+  else ls.set('ep.' + kind + '.' + w, list);
 }
+async function toggleInList(kind, w, item) {
+  const set = new Set(getList(kind, w)); set.has(item) ? set.delete(item) : set.add(item);
+  await setList(kind, w, [...set]);
+}
+const getExtras = w => getList('extra', w);
+const setExtras = (w, list) => setList('extra', w, list);
 // Reste gelten pro Gericht (leftover_ids). Ältere Einträge: „leftover“ = alle Gerichte des Platzes.
 function normEntry(e) {
   const ids = [e.dish_id, ...(e.extra_ids || [])].filter(Boolean);
@@ -690,8 +699,8 @@ function viewShopping() {
   const items = shoppingItems();
   const spices = shoppingItems('spices');
   const optional = shoppingItems('optional');
-  const have = new Set(ls.get('ep.have.' + iso(state.week), []));
-  const spiceSel = new Set(ls.get('ep.spice.' + iso(state.week), []));
+  const have = new Set(getList('have', iso(state.week)));
+  const spiceSel = new Set(getList('spice', iso(state.week)));
   let html = `<div class="wrap"><header class="top"><h1>Einkauf</h1><button class="iconbtn" data-act="settings" aria-label="Einstellungen">⚙︎</button></header>` + weekNav();
   if (!items.length && !spices.length && !optional.length) {
     html += `<div class="empty-state">Für diese Woche ist noch nichts geplant.</div>`;
@@ -719,8 +728,8 @@ function viewShopping() {
 }
 
 function listText() {
-  const have = new Set(ls.get('ep.have.' + iso(state.week), []));
-  const spiceSel = new Set(ls.get('ep.spice.' + iso(state.week), []));
+  const have = new Set(getList('have', iso(state.week)));
+  const spiceSel = new Set(getList('spice', iso(state.week)));
   return [...shoppingItems().filter(i => !have.has(i.key)), ...shoppingItems('optional').filter(i => spiceSel.has('opt|' + i.key)),
     ...shoppingItems('spices').filter(i => spiceSel.has(i.key))].map(itemText).join('\n');
 }
@@ -1793,12 +1802,10 @@ document.addEventListener('click', async ev => {
       closeSheet(); return render();
     }
     case 'toggle': {
-      const k = 'ep.have.' + iso(state.week); const have = new Set(ls.get(k, []));
-      have.has(el.dataset.key) ? have.delete(el.dataset.key) : have.add(el.dataset.key); ls.set(k, [...have]); return render();
+      const p = toggleInList('have', iso(state.week), el.dataset.key); render(); return p;
     }
     case 'togglespice': {
-      const k = 'ep.spice.' + iso(state.week); const s = new Set(ls.get(k, []));
-      s.has(el.dataset.key) ? s.delete(el.dataset.key) : s.add(el.dataset.key); ls.set(k, [...s]); return render();
+      const p = toggleInList('spice', iso(state.week), el.dataset.key); render(); return p;
     }
     case 'importlink': {
       openSheet(importSheetHtml());
