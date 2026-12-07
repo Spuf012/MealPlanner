@@ -272,7 +272,7 @@ const CONFIG = {
 
 // Test-Funktion „Alle Gerichte löschen“ in den Einstellungen – später auf false setzen
 const SHOW_DELETE_ALL = true;
-const APP_VERSION = '2026-11-23.4';
+const APP_VERSION = '2026-12-07.1';
 const SLOTS = [['mittag', 'Mittag'], ['abend', 'Abend']];
 const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe'];
 const CAT_GROUPS = [
@@ -431,6 +431,28 @@ async function loadDishes() {
 async function loadPlan() {
   const from = iso(addDays(state.week, -3)), to = iso(addDays(state.week, 6));
   state.plan = {}; for (const e of await store.plan(from, to)) state.plan[e.day + '|' + e.slot] = normEntry(e);
+  await loadExtras([iso(state.week), iso(mondayOf(new Date()))]);
+}
+// „Weiteres hinzufügen“ der Einkaufsliste: gemeinsam gespeichert (app_settings, Schlüssel extra.<Montag>)
+state.extras = {};
+async function loadExtras(weeks) {
+  for (const w of [...new Set(weeks)]) {
+    let list = (await store.getSetting('extra.' + w)) || [];
+    // früher nur auf diesem Gerät gespeichert → einmalig mit übernehmen
+    const local = ls.get('ep.extra.' + w, []);
+    if (local.length && store.mode === 'cloud') {
+      const merged = [...new Set([...list, ...local])];
+      if (merged.length !== list.length) { await store.setSetting('extra.' + w, merged); list = merged; }
+      try { localStorage.removeItem('ep.extra.' + w); } catch {}
+    } else if (store.mode !== 'cloud') list = local;
+    state.extras[w] = list;
+  }
+}
+const getExtras = w => state.extras[w] || [];
+async function setExtras(w, list) {
+  state.extras[w] = list;
+  if (store.mode === 'cloud') await guard(() => store.setSetting('extra.' + w, list));
+  else ls.set('ep.extra.' + w, list);
 }
 // Reste gelten pro Gericht (leftover_ids). Ältere Einträge: „leftover“ = alle Gerichte des Platzes.
 function normEntry(e) {
@@ -649,7 +671,7 @@ function shoppingItems(field = 'ingredients') {
     }
     }
   }
-  const extras = field === 'ingredients' ? ls.get('ep.extra.' + iso(state.week), []) : [];
+  const extras = field === 'ingredients' ? getExtras(iso(state.week)) : [];
   for (const x of extras) map.set('extra|' + x, { key: 'extra|' + x, name: x, unit: '', sum: 0, hasNum: false, extra: [], dishes: new Set(), isExtra: true });
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
@@ -1339,9 +1361,9 @@ function stockMissing() {
   return out;
 }
 function addToShopping(entries) {
-  const k = 'ep.extra.' + iso(mondayOf(new Date())); const ex = ls.get(k, []); let n = 0;
+  const w = iso(mondayOf(new Date())); const ex = [...getExtras(w)]; let n = 0;
   for (const e of entries) if (!ex.includes(e)) { ex.push(e); n++; }
-  ls.set(k, ex); return n;
+  if (n) setExtras(w, ex); return n;
 }
 
 function stockBatchRow(b) {
@@ -1846,7 +1868,8 @@ document.addEventListener('click', async ev => {
 
 function addExtra() {
   const inp = $('#extra'); const v = inp.value.trim(); if (!v) return;
-  const k = 'ep.extra.' + iso(state.week); const ex = ls.get(k, []); if (!ex.includes(v)) ex.push(v); ls.set(k, ex);
+  const w = iso(state.week); const ex = [...getExtras(w)];
+  if (!ex.includes(v)) { ex.push(v); setExtras(w, ex); }
   render(); $('#extra').focus();
 }
 
