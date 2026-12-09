@@ -141,6 +141,7 @@
   .servings-row b { min-width: 28px; text-align: center; font-size: 18px; }
   .sv-btn { border: 0; background: var(--chip); width: 36px; height: 36px; border-radius: 50%; font-size: 20px; font-weight: 600; }
   .sv-reset { border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 13px; }
+  .pers-badge { flex: none; align-self: center; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
   .plus { color: var(--muted); font-weight: 400; }
   .dishblock { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
   .dishhead { display: flex; align-items: center; gap: 8px; }
@@ -277,7 +278,7 @@ const CONFIG = {
 
 // Test-Funktion „Alle Gerichte löschen“ in den Einstellungen – später auf false setzen
 const SHOW_DELETE_ALL = true;
-const APP_VERSION = '2026-12-09.1';
+const APP_VERSION = '2026-12-09.2';
 const SLOTS = [['mittag', 'Mittag'], ['abend', 'Abend']];
 const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe'];
 const CAT_GROUPS = [
@@ -533,10 +534,10 @@ function viewWeek() {
       const newNames = [...all.filter(x => !isLeftover(e, x.id)).map(x => esc(x.name)), ...(e?.extra_texts || []).map(esc)];
       const plus = ' <span class="plus">+</span> ';
       const loGroup = loNames.length ? `<span class="leftover-group"><span class="leftover">🍱 Reste</span> ${loNames.join(plus)}</span>` : '';
-      if (dish) what = `<span class="what">${[loGroup, newNames.join(plus)].filter(Boolean).join(plus)}${dish.categories.length && !e.leftover ? `<div class="cat">${esc(dish.categories.join(', '))}</div>` : ''}${e.servings ? `<div class="cat">👥 ${e.servings} Portionen</div>` : ''}${e.note ? `<div class="cat note">📝 ${esc(e.note)}</div>` : ''}</span>`;
+      if (dish) what = `<span class="what">${[loGroup, newNames.join(plus)].filter(Boolean).join(plus)}${dish.categories.length && !e.leftover ? `<div class="cat">${esc(dish.categories.join(', '))}</div>` : ''}${e.note ? `<div class="cat note">📝 ${esc(e.note)}</div>` : ''}</span>`;
       else if (e && e.note) what = `<span class="what note">${esc(e.note)}</span>`;
       else what = `<span class="what empty">+ Gericht wählen</span>`;
-      html += `<button class="slot" data-act="pick" data-day="${key}" data-slot="${slot}"><span class="when">${label}</span>${what}</button>`;
+      html += `<button class="slot" data-act="pick" data-day="${key}" data-slot="${slot}"><span class="when">${label}</span>${what}${dish && servingsOf(e) > 4 ? `<span class="pers-badge" title="${servingsOf(e)} Portionen">👥 ${servingsOf(e)}</span>` : ''}</button>`;
     }
     html += `</section>`;
   }
