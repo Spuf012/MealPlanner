@@ -136,6 +136,11 @@
   .leftover-group .leftover { margin-right: 2px; }
   .lo-chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
   .lo-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .servings-row { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; }
+  .servings-row > span { flex: 1; font-weight: 600; }
+  .servings-row b { min-width: 28px; text-align: center; font-size: 18px; }
+  .sv-btn { border: 0; background: var(--chip); width: 36px; height: 36px; border-radius: 50%; font-size: 20px; font-weight: 600; }
+  .sv-reset { border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 13px; }
   .plus { color: var(--muted); font-weight: 400; }
   .dishblock { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
   .dishhead { display: flex; align-items: center; gap: 8px; }
@@ -272,7 +277,7 @@ const CONFIG = {
 
 // Test-Funktion „Alle Gerichte löschen“ in den Einstellungen – später auf false setzen
 const SHOW_DELETE_ALL = true;
-const APP_VERSION = '2026-12-07.2';
+const APP_VERSION = '2026-12-09.1';
 const SLOTS = [['mittag', 'Mittag'], ['abend', 'Abend']];
 const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe'];
 const CAT_GROUPS = [
@@ -312,8 +317,8 @@ const LocalStore = {
   async deleteDish(id) { ls.set('ep.dishes', ls.get('ep.dishes', []).filter(x => x.id !== id));
     const p = ls.get('ep.plan', {}); for (const k in p) if (p[k].dish_id === id) delete p[k]; ls.set('ep.plan', p); },
   async plan(from, to) { const p = ls.get('ep.plan', {}); return Object.values(p).filter(e => e.day >= from && e.day <= to); },
-  async setSlot(day, slot, dish_id, note, leftover = false, extra_ids = [], extra_texts = [], leftover_ids = []) { const p = ls.get('ep.plan', {}); const k = day + '|' + slot;
-    if (!dish_id && !note) delete p[k]; else p[k] = { day, slot, dish_id: dish_id || null, note: note || '', leftover: !!(dish_id && leftover), extra_ids: dish_id ? extra_ids : [], extra_texts: dish_id ? extra_texts : [], leftover_ids: dish_id ? leftover_ids : [] }; ls.set('ep.plan', p); },
+  async setSlot(day, slot, dish_id, note, leftover = false, extra_ids = [], extra_texts = [], leftover_ids = [], servings = null) { const p = ls.get('ep.plan', {}); const k = day + '|' + slot;
+    if (!dish_id && !note) delete p[k]; else p[k] = { day, slot, dish_id: dish_id || null, note: note || '', leftover: !!(dish_id && leftover), extra_ids: dish_id ? extra_ids : [], extra_texts: dish_id ? extra_texts : [], leftover_ids: dish_id ? leftover_ids : [], servings: dish_id ? servings : null }; ls.set('ep.plan', p); },
   async catalog() { return Object.values(ls.get('ep.catalog', {})); },
   async saveCatalog(entries) { const c = ls.get('ep.catalog', {}); for (const e of entries) c[e.kind + '|' + e.name_key] = e; ls.set('ep.catalog', c); },
   async deleteCatalog(kind, keys) { const c = ls.get('ep.catalog', {}); for (const k of keys) delete c[kind + '|' + k]; ls.set('ep.catalog', c); },
@@ -361,10 +366,10 @@ const SupaStore = {
   async saveDish(d) { const { error } = await this.sb.from('dishes').upsert(d); if (error) throw error; return d; },
   async deleteDish(id) { const { error } = await this.sb.from('dishes').delete().eq('id', id); if (error) throw error; },
   async plan(from, to) { const { data, error } = await this.sb.from('plan').select('*').gte('day', from).lte('day', to); if (error) throw error; return data; },
-  async setSlot(day, slot, dish_id, note, leftover = false, extra_ids = [], extra_texts = [], leftover_ids = []) {
+  async setSlot(day, slot, dish_id, note, leftover = false, extra_ids = [], extra_texts = [], leftover_ids = [], servings = null) {
     const q = (!dish_id && !note)
       ? this.sb.from('plan').delete().eq('day', day).eq('slot', slot)
-      : this.sb.from('plan').upsert({ day, slot, dish_id: dish_id || null, note: note || '', leftover: !!(dish_id && leftover), extra_ids: dish_id ? extra_ids : [], extra_texts: dish_id ? extra_texts : [], leftover_ids: dish_id ? leftover_ids : [] });
+      : this.sb.from('plan').upsert({ day, slot, dish_id: dish_id || null, note: note || '', leftover: !!(dish_id && leftover), extra_ids: dish_id ? extra_ids : [], extra_texts: dish_id ? extra_texts : [], leftover_ids: dish_id ? leftover_ids : [], servings: dish_id ? servings : null });
     const { error } = await q; if (error) throw error;
   },
   async catalog() { const { data, error } = await this.sb.from('catalog').select('*'); if (error) throw error; return data; },
@@ -416,7 +421,7 @@ function normDish(d) {
     categories: (d.categories && d.categories.length) ? d.categories : (d.category ? [d.category] : []),
     ingredients: d.ingredients || [], spices: d.spices || [],
     recipe_url: d.recipe_url || '', recipe_book: d.recipe_book || '', recipe_page: d.recipe_page || '', recipe_self: !!d.recipe_self,
-    role: ['main', 'base', 'side'].includes(d.role) ? d.role : 'main', needs: d.needs || [], instructions: d.instructions || '' };
+    role: ['main', 'base', 'side'].includes(d.role) ? d.role : 'main', needs: d.needs || [], instructions: d.instructions || '', servings: +d.servings > 0 ? Math.round(+d.servings) : 4 };
 }
 async function loadDishes() {
   state.dishes = (await store.dishes()).map(normDish);
@@ -486,7 +491,8 @@ async function saveEntry(e) {
   e.leftover_ids = [...new Set((e.leftover_ids || []).filter(id => ids.includes(id)))];
   e.leftover = e.leftover_ids.length > 0;
   if (!e.dish_id) { e.leftover = false; e.leftover_ids = []; e.extra_ids = []; e.extra_texts = []; }
-  await guard(() => store.setSlot(e.day, e.slot, e.dish_id, e.note || '', e.leftover, e.extra_ids, e.extra_texts, e.leftover_ids));
+  if (!e.dish_id) e.servings = null;
+  await guard(() => store.setSlot(e.day, e.slot, e.dish_id, e.note || '', e.leftover, e.extra_ids, e.extra_texts, e.leftover_ids, e.servings || null));
   if (e.dish_id || e.note) state.plan[k] = e; else delete state.plan[k];
 }
 const categories = () => [...new Set(state.dishes.flatMap(d => d.categories).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
@@ -527,7 +533,7 @@ function viewWeek() {
       const newNames = [...all.filter(x => !isLeftover(e, x.id)).map(x => esc(x.name)), ...(e?.extra_texts || []).map(esc)];
       const plus = ' <span class="plus">+</span> ';
       const loGroup = loNames.length ? `<span class="leftover-group"><span class="leftover">🍱 Reste</span> ${loNames.join(plus)}</span>` : '';
-      if (dish) what = `<span class="what">${[loGroup, newNames.join(plus)].filter(Boolean).join(plus)}${dish.categories.length && !e.leftover ? `<div class="cat">${esc(dish.categories.join(', '))}</div>` : ''}${e.note ? `<div class="cat note">📝 ${esc(e.note)}</div>` : ''}</span>`;
+      if (dish) what = `<span class="what">${[loGroup, newNames.join(plus)].filter(Boolean).join(plus)}${dish.categories.length && !e.leftover ? `<div class="cat">${esc(dish.categories.join(', '))}</div>` : ''}${e.servings ? `<div class="cat">👥 ${e.servings} Portionen</div>` : ''}${e.note ? `<div class="cat note">📝 ${esc(e.note)}</div>` : ''}</span>`;
       else if (e && e.note) what = `<span class="what note">${esc(e.note)}</span>`;
       else what = `<span class="what empty">+ Gericht wählen</span>`;
       html += `<button class="slot" data-act="pick" data-day="${key}" data-slot="${slot}"><span class="when">${label}</span>${what}</button>`;
@@ -660,6 +666,19 @@ function planPickHtml(dish) {
 
 // Einkaufsliste aus dem Wochenplan zusammenrechnen
 function parseAmount(a) { if (a == null || a === '') return null; const n = Number(String(a).replace(',', '.').trim()); return isFinite(n) ? n : NaN; }
+// Portionen: Faktor pro Gericht (gewählte Portionen am Tag ÷ Portionen des Rezepts)
+const portionFactor = (e, dish) => (e && e.servings && dish.servings) ? e.servings / dish.servings : 1;
+const servingsOf = e => (e && e.servings) || entryDishes(e)[0]?.servings || 4;
+function roundAmount(n, unit) {
+  if (['g', 'ml'].includes(unit) && n >= 20) return Math.round(n / 5) * 5;   // 487,5 g → 490 g
+  if (['g', 'ml'].includes(unit)) return Math.round(n);
+  return Math.round(n * 4) / 4;                                              // Stk, EL … auf Viertel
+}
+function scaleAmount(a, f, unit) {
+  if (f === 1 || a == null || a === '') return a;
+  return String(a).replace(/\d+(?:[.,]\d+)?/g, x => fmtNum(roundAmount(parseFloat(x.replace(',', '.')) * f, unit)));
+}
+function parseServings(t) { const m = String(t || '').match(/(\d+(?:[.,]\d+)?)/); const n = m ? Math.round(parseFloat(m[1].replace(',', '.'))) : 0; return n >= 1 && n <= 100 ? n : 0; }
 function fmtNum(n) { return Number.isInteger(n) ? String(n) : n.toLocaleString('de-DE', { maximumFractionDigits: 2 }); }
 function shoppingItems(field = 'ingredients') {
   // field: 'ingredients' (Pflicht-Zutaten), 'optional' (optionale Zutaten), 'spices'
@@ -669,13 +688,14 @@ function shoppingItems(field = 'ingredients') {
     if (e.day < wFrom || e.day > wTo) continue;
     for (const dish of entryDishes(e)) {
     if (isLeftover(e, dish.id)) continue;
+    const f = portionFactor(e, dish);
     const src = field === 'spices' ? dish.spices : dish.ingredients.filter(i => field === 'optional' ? i.optional : !i.optional);
     for (const ing of src) {
       const name = (ing.name || '').trim(); if (!name) continue;
       const unit = ing.unit || ''; const key = name.toLowerCase() + '|' + unit;
       let it = map.get(key); if (!it) { it = { key, name, unit, sum: 0, hasNum: false, extra: [], dishes: new Set() }; map.set(key, it); }
       const n = parseAmount(ing.amount);
-      if (n === null) {} else if (isNaN(n)) it.extra.push(ing.amount); else { it.sum += n; it.hasNum = true; }
+      if (n === null) {} else if (isNaN(n)) it.extra.push(scaleAmount(ing.amount, f, unit)); else { it.sum += n * f; it.hasNum = true; }
       it.dishes.add(dish.name);
     }
     }
@@ -689,7 +709,7 @@ function itemText(it) {
   let sum = it.sum, unit = it.unit;
   if (unit === 'g' && sum >= 1000) { sum /= 1000; unit = 'kg'; }
   if (unit === 'ml' && sum >= 1000) { sum /= 1000; unit = 'l'; }
-  if (it.hasNum) parts.push(fmtNum(sum) + (unit ? ' ' + unit : ''));
+  if (it.hasNum) parts.push(fmtNum(unit === 'kg' || unit === 'l' ? Math.round(sum * 100) / 100 : roundAmount(sum, unit)) + (unit ? ' ' + unit : ''));
   else if (it.unit && !it.extra.length) parts.push(it.unit);
   if (it.extra.length) parts.push(it.extra.join(' + ') + (it.unit && !it.hasNum ? ' ' + it.unit : ''));
   return parts.length ? `${it.name} (${parts.join(' + ')})` : it.name;
@@ -824,17 +844,18 @@ function refreshPicker() {
   const rb = $('#randombtn'); if (rb) rb.innerHTML = randomLabel();
   $('#pick-list').innerHTML = pickerListHtml(sh.dataset.day, sh.dataset.slot);
 }
-function dishBlockHtml(x, removable, lo = null) {
+function dishBlockHtml(x, removable, lo = null, f = 1) {
   let src = '';
   if (x.recipe_self) src = '<p class="hint">📖 Rezept selbst erfasst</p>';
   else {
     if (x.recipe_book) src += `<p class="hint">📖 ${esc(x.recipe_book)}${x.recipe_page ? `, Seite ${esc(x.recipe_page)}` : ''}</p>`;
     if (x.recipe_url) src += `<a class="btn primary full" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${esc(x.recipe_url)}" target="_blank" rel="noopener">Rezept öffnen ↗</a>`;
   }
-  const li = arr => arr.map(i => `<li>${esc([i.amount, i.unit, i.name].filter(Boolean).join(' '))}${i.optional ? ' <span class="hint">(optional)</span>' : ''}</li>`).join('');
+  const li = arr => arr.map(i => `<li>${esc([scaleAmount(i.amount, f, i.unit), i.unit, i.name].filter(Boolean).join(' '))}${i.optional ? ' <span class="hint">(optional)</span>' : ''}</li>`).join('');
   return `<section class="dishblock">
       <div class="dishhead"><h2>${esc(x.name)}</h2>${lo !== null ? `<button class="lo-chip${lo ? ' on' : ''}" data-act="toggleleftover" data-id="${x.id}">🍱 Reste</button>` : ''}${removable ? `<button class="rm" data-act="removedish" data-id="${x.id}" aria-label="${esc(x.name)} entfernen">×</button>` : ''}</div>
       ${x.categories.length ? `<div class="hint" style="margin-top:0">${esc(x.categories.join(', '))}</div>` : ''}
+      ${f !== 1 ? `<div class="hint" style="margin-top:2px">Rezept für ${x.servings} Portionen – Mengen umgerechnet</div>` : ''}
       ${src}
       ${x.ingredients.length || x.spices.length ? `<details${removable ? '' : ' open'}><summary>Zutaten${x.spices.length ? ' & Gewürze' : ''}</summary>
         ${x.ingredients.length ? `<ul class="inglist">${li(x.ingredients)}</ul>` : ''}
@@ -848,13 +869,16 @@ function slotDetailHtml(day, slot) {
   const multi = all.length > 1;
   return `<div class="sheet" data-day="${day}" data-slot="${slot}"><div class="sheet-head"><span style="width:60px"></span><b>${DAYNAMES[(d.getDay() + 6) % 7]} · ${label}</b><button data-act="close">Fertig</button></div>
     <div class="sheet-body">
-      ${all.map(x => dishBlockHtml(x, multi || (e.extra_texts || []).length > 0, multi ? isLeftover(e, x.id) : null)).join('')}
+      <div class="servings-row"><span>👥 Portionen</span>
+        <button class="sv-btn" data-act="servings" data-d="-1" aria-label="weniger">−</button><b id="sv-val">${servingsOf(e)}</b><button class="sv-btn" data-act="servings" data-d="1" aria-label="mehr">+</button>
+        ${e.servings && all.some(x => x.servings !== e.servings) ? '<button class="sv-reset" data-act="servings" data-d="0">wie Rezept</button>' : ''}</div>
+      ${all.map(x => dishBlockHtml(x, multi || (e.extra_texts || []).length > 0, multi ? isLeftover(e, x.id) : null, portionFactor(e, x))).join('')}
       ${(e.extra_texts || []).map((t, i) => `<section class="dishblock"><div class="dishhead"><h2>${esc(t)}</h2><button class="rm" data-act="removetext" data-i="${i}" aria-label="${esc(t)} entfernen">×</button></div><div class="hint" style="margin-top:0">Freitext</div></section>`).join('')}
       <button class="btn full" style="margin-top:4px" data-act="pdfslot">📄 ${all.length > 1 ? 'Rezepte' : 'Rezept'} als PDF / Drucken</button>
       <button class="btn full" style="margin-top:8px" data-act="adddish">+ Weiteres Gericht hinzufügen (Soße, Beilage …)</button>
       ${multi ? '<p class="hint" style="margin:8px 4px">🍱 bei einem Gericht antippen, wenn es Reste sind – Reste werden nicht eingekauft.</p>' : ''}
       <button class="leftover-toggle${e.leftover ? ' on' : ''}"${multi ? ' hidden' : ''} data-act="toggleleftover" data-id="${all[0]?.id || ''}"><span class="sw"></span><span><b>🍱 Reste</b><br><span class="hint" style="margin:0">${e.leftover ? 'Wird nicht eingekauft – schon an einem anderen Tag gekocht.' : 'Antippen, wenn das schon an einem anderen Tag gekocht wird.'}</span></span></button>
-      <label class="f">Bemerkung</label><textarea class="in" id="plan-note" rows="2" placeholder="z. B. doppelte Portion, ohne Pilze">${esc(e.note || '')}</textarea>
+      <label class="f">Bemerkung</label><textarea class="in" id="plan-note" rows="2" placeholder="z. B. ohne Pilze, scharf">${esc(e.note || '')}</textarea>
       <button class="btn full" style="margin-top:18px" data-act="unpick">${multi ? 'Alle Gerichte abwählen' : 'Gericht abwählen'}</button>
       <p class="hint">Die Bemerkung bleibt beim Abwählen erhalten.</p>
     </div></div>`;
@@ -934,6 +958,7 @@ function dishFormHtml(d, fresh = false) {
     <div class="sheet-body">
       ${d._import ? `<div class="banner">🔗 Importiert aus <b>${esc(d._import.host)}</b>${d._import.yield ? ` · ${esc(d._import.yield)}` : ''}<br>Bitte prüfen: Kategorien wählen, Zutaten/Gewürze und Mengen kontrollieren.${d._import.dupe ? '<br><b>Achtung:</b> Ein Gericht mit diesem Namen gibt es schon.' : ''}${!d.name ? '<br><b>Name bitte ergänzen</b> – im Text war kein Gerichtname erkennbar.' : ''}</div>` : ''}
       <label class="f">Name</label><input class="in" name="dname" required value="${esc(d.name)}" placeholder="z. B. Spaghetti Bolognese">
+      <label class="f">Portionen (für die die Mengen gelten)</label><input class="in" name="servings" type="number" inputmode="numeric" min="1" max="100" value="${d.servings || 4}" style="max-width:120px">
       <label class="f">Kategorien (mehrere möglich)</label><div id="catchips">${groups.map(([g, cs]) => `<div class="catgroup" data-group="${esc(g)}"${cs.length ? '' : ' hidden'}><div class="catlabel">${esc(g)}</div><div class="catchips">${cs.map(c => catChip(c, d.categories.includes(c))).join('')}</div></div>`).join('')}</div>
       <div class="addrow" style="margin-top:8px"><input class="in" id="newcat" placeholder="Neue Kategorie"><button type="button" class="btn" data-act="addcat">+</button></div>
       <label class="f">Art des Gerichts</label>
@@ -1063,7 +1088,7 @@ function recipeToDish(r) {
   const host = (() => { try { return new URL(r.url).hostname.replace(/^www\./, ''); } catch { return ''; } })();
   const dupe = state.dishes.some(d => d.name.trim().toLowerCase() === (r.name || '').trim().toLowerCase());
   return normDish({ id: uid(), name: r.name || '', categories: [], ingredients, spices, instructions,
-    recipe_url: r.url || '', recipe_self: false, role: 'main', _import: { host, yield: r.yield || '', dupe } });
+    recipe_url: r.url || '', recipe_self: false, role: 'main', servings: parseServings(r.yield) || 4, _import: { host, yield: r.yield || '', dupe } });
 }
 function importSheetHtml(url = '', mode = 'link') {
   const t = mode === 'text';
@@ -1205,7 +1230,7 @@ function recipePrintHtml(d, num) {
   const steps = !lines.length ? '' : numbered
     ? `<ol class="pr-steps">${lines.map(x => /^\d+[.)]\s/.test(x) ? `<li>${esc(x.replace(/^\d+[.)]\s*/, ''))}</li>` : `</ol><p><b>${esc(x)}</b></p><ol class="pr-steps">`).join('')}</ol>`
     : `<p class="pr-text">${esc(d.instructions)}</p>`;
-  const meta = [d.categories.join(', '), ROLE_LABEL[d.role] && (d.role === 'base' && d.needs.length ? `Grundrezept – braucht ${d.needs.join(', ')}` : ROLE_LABEL[d.role])].filter(Boolean);
+  const meta = [`Für ${d.servings} Portionen`, d.categories.join(', '), ROLE_LABEL[d.role] && (d.role === 'base' && d.needs.length ? `Grundrezept – braucht ${d.needs.join(', ')}` : ROLE_LABEL[d.role])].filter(Boolean);
   const src = [d.recipe_book && `Quelle: ${d.recipe_book}${d.recipe_page ? `, Seite ${d.recipe_page}` : ''}`, d.recipe_url && `Online: ${d.recipe_url}`].filter(Boolean);
   return `<section class="pr-recipe">
     ${num ? `<div class="pr-num">Rezept ${num}</div>` : ''}
@@ -1626,13 +1651,13 @@ async function applyRestore(replace) {
   });
 }
 
-const CSV_HEAD = ['Name', 'Kategorien', 'Zutaten', 'Gewürze', 'Rezeptbuch', 'Seite', 'Rezept-Link', 'Selbst erfasst', 'Typ', 'Braucht', 'Zubereitung'];
+const CSV_HEAD = ['Name', 'Kategorien', 'Zutaten', 'Gewürze', 'Rezeptbuch', 'Seite', 'Rezept-Link', 'Selbst erfasst', 'Typ', 'Braucht', 'Zubereitung', 'Portionen'];
 function csvTemplate() {
   const rows = [CSV_HEAD,
-    ['Spaghetti Bolognese', 'Pasta, Fleisch, Italienisch', '500 g Hackfleisch | 400 g Spaghetti | 1 Dose Tomaten | 1 Stk Zwiebel | 50 g Parmesan (optional)', '1 TL Oregano | 1 Prise Salz | Pfeffer', 'Kochbuch Oma', '45', '', 'nein', 'Gericht', '', ''],
-    ['Gemüsesuppe', 'Suppe, Vegetarisch, Schnell', '1 kg Suppengemüse | 1 l Gemüsebrühe | 2 Stk Kartoffeln', 'Salz | Pfeffer | 1 Bund Petersilie (optional)', '', '', '', 'ja', 'Gericht', '', '1. Gemüse und Kartoffeln schälen und würfeln.\n2. In der Brühe ca. 20 Min. köcheln lassen.\n3. Mit Salz, Pfeffer und Petersilie abschmecken.'],
-    ['Selbstgemachte Nudeln', 'Pasta, Vegetarisch', '500 g Mehl | 5 Stk Eier', 'Salz', '', '', '', 'ja', 'Grundrezept', 'Soße', ''],
-    ['Tomatensoße', 'Soße, Vegetarisch', '2 Dose Tomaten | 1 Stk Zwiebel', '1 TL Oregano | Salz', '', '', '', 'ja', 'Ergänzung', '', ''],
+    ['Spaghetti Bolognese', 'Pasta, Fleisch, Italienisch', '500 g Hackfleisch | 400 g Spaghetti | 1 Dose Tomaten | 1 Stk Zwiebel | 50 g Parmesan (optional)', '1 TL Oregano | 1 Prise Salz | Pfeffer', 'Kochbuch Oma', '45', '', 'nein', 'Gericht', '', '', '4'],
+    ['Gemüsesuppe', 'Suppe, Vegetarisch, Schnell', '1 kg Suppengemüse | 1 l Gemüsebrühe | 2 Stk Kartoffeln', 'Salz | Pfeffer | 1 Bund Petersilie (optional)', '', '', '', 'ja', 'Gericht', '', '1. Gemüse und Kartoffeln schälen und würfeln.\n2. In der Brühe ca. 20 Min. köcheln lassen.\n3. Mit Salz, Pfeffer und Petersilie abschmecken.', '4'],
+    ['Selbstgemachte Nudeln', 'Pasta, Vegetarisch', '500 g Mehl | 5 Stk Eier', 'Salz', '', '', '', 'ja', 'Grundrezept', 'Soße', '', '4'],
+    ['Tomatensoße', 'Soße, Vegetarisch', '2 Dose Tomaten | 1 Stk Zwiebel', '1 TL Oregano | Salz', '', '', '', 'ja', 'Ergänzung', '', '', '4'],
   ];
   return '\ufeff' + rows.map(r => r.map(c => /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(';')).join('\r\n') + '\r\n';
 }
@@ -1658,10 +1683,10 @@ function parseIngredients(txt) {
   return String(txt || '').split(/\s*[|\n]\s*/).map(x => x.trim()).filter(Boolean).map(x => {
     let optional = false;
     x = x.replace(/\s*\((optional|opt\.?)\)\s*$/i, () => { optional = true; return ''; }).trim();
-    const m = x.match(/^([\d.,/½¼¾]+)?\s*(\S+)?\s*(.*)$/);
+    const m = x.match(/^([\d.,/½¼¾]+(?:\s*[-–]\s*[\d.,/½¼¾]+)?)?\s*(\S+)?\s*(.*)$/);
     let amount = '', unit = '', name = x;
     if (m && m[1]) {
-      amount = m[1];
+      amount = m[1].replace(/\s+/g, '');
       const u = unitMap.get((m[2] || '').toLowerCase());
       if (u && m[3]) { unit = u; name = m[3]; } else name = [m[2], m[3]].filter(Boolean).join(' ');
     }
@@ -1686,7 +1711,7 @@ async function doCsvImport(file) {
     const typ = get(r, 'Typ').toLowerCase();
     const role = /braucht|basis|base|grund/.test(typ) ? 'base' : /ergänz|beilage|soße|sosse|side/.test(typ) ? 'side' : 'main';
     const needs = role === 'base' ? [...new Set(get(r, 'Braucht').split(/\s*[,|]\s*/).filter(Boolean))] : [];
-    dishes.push(normDish({ id: uid(), name, created_at: new Date(Date.now() + dishes.length).toISOString(), categories: cats, category: cats[0] || '', role, needs, instructions: get(r, 'Zubereitung'),
+    dishes.push(normDish({ id: uid(), name, created_at: new Date(Date.now() + dishes.length).toISOString(), categories: cats, category: cats[0] || '', role, needs, instructions: get(r, 'Zubereitung'), servings: parseServings(get(r, 'Portionen')) || 4,
       ingredients: parseIngredients(get(r, 'Zutaten')), spices: parseIngredients(get(r, 'Gewürze')), recipe_self: self,
       recipe_book: self ? '' : get(r, 'Rezeptbuch'), recipe_page: self ? '' : get(r, 'Seite'), recipe_url: self ? '' : get(r, 'Rezept-Link') }));
   }
@@ -1828,6 +1853,12 @@ document.addEventListener('click', async ev => {
       return printDishes(list, { book: true, title });
     }
     case 'sortdishes': state.sort = el.dataset.sort; ls.set('ep.sort', state.sort); return render();
+    case 'servings': {
+      const sh = el.closest('.sheet'); const { day, slot } = sh.dataset; const ent = state.plan[day + '|' + slot]; if (!ent) return;
+      const d = +el.dataset.d; let v = d === 0 ? null : Math.min(100, Math.max(1, servingsOf(ent) + d));
+      const ds = entryDishes(ent); if (v && ds.every(x => x.servings === v)) v = null;   // entspricht dem Rezept → nichts speichern
+      await saveEntry({ ...ent, servings: v }); render(); return openSheet(slotDetailHtml(day, slot));
+    }
     case 'backup': return guard(doBackup);
     case 'deleteall': {
       if (!SHOW_DELETE_ALL) return;
@@ -1925,6 +1956,7 @@ document.addEventListener('submit', async e => {
   const d = { id: f.dataset.id, name: f.dname.value.trim(), categories: cats, category: cats[0] || '', role, needs, ingredients, spices, recipe_self: self,
     instructions: f.instructions.value.trim(),
     created_at: dishById(f.dataset.id)?.created_at || new Date().toISOString(),
+    servings: parseServings(f.servings.value) || 4,
     recipe_book: self ? '' : f.recipe_book.value.trim(), recipe_page: self ? '' : f.recipe_page.value.trim(), recipe_url: self ? '' : f.recipe_url.value.trim() };
   if (!d.name) return;
   const ok = await guard(() => store.saveDish(d)); if (!ok) return;
