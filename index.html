@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Essensplaner">
+<meta name="apple-mobile-web-app-title" content="Haushaltsplaner">
 <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Essensplaner</title>
+<title>Haushaltsplaner</title>
 <style>
   :root {
     --bg: #f6f5f2; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
@@ -201,6 +201,12 @@
   .st-more .chip { border: 1px dashed var(--muted); background: transparent; color: var(--muted); font-size: 13px; }
   .st-add { border: 0; background: transparent; color: var(--accent); font-weight: 600; padding: 10px 14px; width: 100%; text-align: left; border-top: 1px solid var(--line); }
   .st-qty { flex: none; font-weight: 600; font-size: 14px; text-align: right; }
+  .st-row .main { cursor: pointer; }
+  .st-step { flex: none; display: flex; align-items: center; gap: 4px; }
+  .st-step button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--chip); font-size: 20px; font-weight: 600; color: var(--accent); line-height: 1; padding: 0; }
+  .st-step button:disabled { opacity: .35; }
+  .st-step .st-qty { min-width: 44px; text-align: center; line-height: 1.15; }
+  .st-step .st-qty small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
   .st-qty.ok { color: var(--accent); }
   .st-qty.miss { color: var(--muted); }
   .soon { color: #c77700; font-weight: 600; }
@@ -260,7 +266,7 @@
   <button data-tab="gerichte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 13h16a8 8 0 0 1-16 0zM12 5v3M8 6l1 2M16 6l-1 2"/></svg>Gerichte</button>
   <button data-tab="einkauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/></svg>Einkauf</button>
   <button data-tab="vorrat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></svg>Zu Hause</button>
-  <button data-tab="notvorrat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8 3v6c0 5-3.5 8.6-8 10-4.5-1.4-8-5-8-10v-6z"/><path d="M12 8v7M8.5 11.5h7"/></svg>Notvorrat</button>
+  <button data-tab="notvorrat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8 3v6c0 5-3.5 8.6-8 10-4.5-1.4-8-5-8-10v-6z"/><path d="M12 8v7M8.5 11.5h7"/></svg>Vorräte</button>
 </nav>
 <dialog id="dlg"></dialog>
 <dialog id="scandlg"></dialog>
@@ -278,7 +284,7 @@ const CONFIG = {
 
 // Test-Funktion „Alle Gerichte löschen“ in den Einstellungen – später auf false setzen
 const SHOW_DELETE_ALL = true;
-const APP_VERSION = '2026-12-09.2';
+const APP_VERSION = '2026-12-10.1';
 const SLOTS = [['mittag', 'Mittag'], ['abend', 'Abend']];
 const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe'];
 const CAT_GROUPS = [
@@ -999,7 +1005,7 @@ function settingsHtml() {
     <p class="hint">App-Version: <b>${APP_VERSION}</b></p>
     <p class="hint">Speichermodus: <b>${store.mode === 'cloud' ? 'Cloud (Supabase) – für die Familie geteilt' : 'Lokal (nur dieses Gerät)'}</b></p>
     <div class="group-title">Sicherung</div>
-    <p class="hint" style="margin-top:0">Speichert alle Gerichte, Wochenpläne, gespeicherten Zutaten und den Notvorrat in einer Datei – z. B. in iCloud Drive ablegen.</p>
+    <p class="hint" style="margin-top:0">Speichert alle Gerichte, Wochenpläne, gespeicherten Zutaten und die Vorräte in einer Datei – z. B. in iCloud Drive ablegen.</p>
     <div class="actions" style="margin-top:6px"><button class="btn" data-act="backup">Sicherung speichern</button><button class="btn" data-act="restore">Sicherung laden</button></div>
     <div class="group-title">Gerichte aus Tabelle (CSV)</div>
     <p class="hint" style="margin-top:0">Vorlage in Excel/Numbers ausfüllen, als CSV speichern und hier einlesen. Gerichte mit gleichem Namen werden übersprungen.</p>
@@ -1334,14 +1340,35 @@ function stockRow(it) {
   const size = !isBulk(it.unit) && it.size ? ` à ${fmtNum(it.size)} ${it.grp === 'getraenke' ? 'ml' : 'g'}` : '';
   const tgt = it.target ? ` / ${fmtNum(it.target)}` : '';
   const cls = it.target ? (q >= it.target ? 'ok' : 'miss') : (q > 0 ? 'ok' : 'miss');
-  return `<button class="row" data-act="st-edit" data-id="${it.id}"><div class="main"><div>${esc(it.name)}</div>
+  return `<div class="row st-row"><div class="main" data-act="st-edit" data-id="${it.id}"><div>${esc(it.name)}</div>
     <div class="sub">${esc(it.unit + size)}${first ? ' · ' + expLabel(first.expires) : ''}${it.note ? ' · ' + esc(it.note) : ''}</div></div>
-    <span class="st-qty ${cls}">${fmtNum(q)}${tgt} ${esc(it.unit)}</span></button>`;
+    <div class="st-step"><button data-act="st-minus" data-id="${it.id}" aria-label="Eins weniger"${q > 0 ? '' : ' disabled'}>−</button>
+    <span class="st-qty ${cls}">${fmtNum(q)}${tgt}<small>${esc(it.unit)}</small></span>
+    <button data-act="st-plus" data-id="${it.id}" aria-label="Eins mehr">+</button></div></div>`;
+}
+// −: verbraucht wird zuerst die Charge, die am frühesten abläuft. +: zählt zur Charge mit dem spätesten MHD.
+async function stockStep(id, delta) {
+  const bs = itemBatches(id); const it = state.stock.items.find(i => i.id === id); if (!it) return;
+  const step = isBulk(it.unit) ? (it.unit === 'g' || it.unit === 'ml' ? 100 : 1) : 1;
+  await guard(async () => {
+    if (delta < 0) {
+      const b = bs.find(x => Number(x.qty) > 0); if (!b) return;
+      const q = Math.round((Number(b.qty) - step) * 1000) / 1000;
+      if (q > 0) { b.qty = q; await store.saveBatches([b]); }
+      else { await store.deleteBatches([b.id]); state.stock.batches = state.stock.batches.filter(x => x.id !== b.id); }
+    } else {
+      const b = [...bs].reverse()[0];
+      if (b) { b.qty = Math.round((Number(b.qty) + step) * 1000) / 1000; await store.saveBatches([b]); }
+      else { const nb = { id: uid(), item_id: id, qty: step, expires: null }; await store.saveBatches([nb]); state.stock.batches.push(nb); }
+    }
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  });
 }
 function viewStock() {
   const S = state.stockSet;
-  let html = `<div class="wrap"><header class="top"><h1>Notvorrat</h1><div style="display:flex;gap:8px"><button class="iconbtn" data-act="st-scan" aria-label="Barcode scannen">📷 Scan</button><button class="iconbtn primary" data-act="st-new">+ Neu</button></div></header>
+  let html = `<div class="wrap"><header class="top"><h1>Vorräte</h1><div style="display:flex;gap:8px"><button class="iconbtn" data-act="st-scan" aria-label="Barcode scannen">📷 Scan</button><button class="iconbtn primary" data-act="st-new">+ Neu</button></div></header>
     <button class="st-info" data-act="st-settings"><span style="margin:0;color:inherit;font-weight:400;font-size:14px">Für <b>${S.persons} ${S.persons === 1 ? 'Person' : 'Personen'}</b> · <b>${S.days} Tage</b></span><span>ändern</span></button>`;
+  html += `<p class="hint" style="margin-top:0">Mit − und + den Bestand anpassen (− nimmt zuerst, was am frühesten abläuft). Für ein neues MHD den Artikel antippen.</p>`;
   const warn = expiringBatches();
   if (warn.length) {
     html += `<div class="group-title">Läuft ab / abgelaufen (${warn.length})</div><div class="st-card">` + warn.map(({ b, it }) =>
@@ -1383,16 +1410,16 @@ function stockMissing() {
     for (const [g, label, per10, unit] of FOOD_GROUPS) {
       const soll = groupTarget(per10); if (!soll) continue;
       const ist = state.stock.items.filter(i => i.area === 'lebensmittel' && (i.grp || 'sonstiges') === g).reduce((s, i) => s + itemAmount(i), 0);
-      if (ist < soll) out.push(`Notvorrat ${label} (fehlen ${fmtNum(+(soll - ist).toFixed(1))} ${unit})`);
+      if (ist < soll) out.push(`Vorrat ${label} (fehlen ${fmtNum(+(soll - ist).toFixed(1))} ${unit})`);
     }
   } else {
     for (const [a] of STOCK_AREAS) {
       const list = state.stock.items.filter(i => i.area === a);
-      for (const i of list) { const q = itemQty(i.id), t = i.target || 1; if (q < t) out.push(`${i.name} (Notvorrat${t - q !== 1 || i.target ? `, fehlen ${fmtNum(t - q)} ${i.unit}` : ''})`); }
+      for (const i of list) { const q = itemQty(i.id), t = i.target || 1; if (q < t) out.push(`${i.name} (Vorrat${t - q !== 1 || i.target ? `, fehlen ${fmtNum(t - q)} ${i.unit}` : ''})`); }
     }
   }
   const expired = expiringBatches().filter(x => daysUntil(x.b.expires) < 0 && (state.stockArea === 'lebensmittel') === (x.it.area === 'lebensmittel'));
-  for (const { it } of expired) { const t = `${it.name} (Notvorrat, abgelaufen ersetzen)`; if (!out.includes(t)) out.push(t); }
+  for (const { it } of expired) { const t = `${it.name} (Vorrat, abgelaufen ersetzen)`; if (!out.includes(t)) out.push(t); }
   return out;
 }
 function addToShopping(entries) {
@@ -1435,7 +1462,7 @@ function stockFormHtml(it, o = {}) {
 }
 function stockSettingsHtml() {
   const S = state.stockSet;
-  return `<form class="sheet" id="stsetform"><div class="sheet-head"><button type="button" data-act="close">Abbrechen</button><b>Notvorrat</b><button type="submit">Sichern</button></div><div class="sheet-body">
+  return `<form class="sheet" id="stsetform"><div class="sheet-head"><button type="button" data-act="close">Abbrechen</button><b>Vorräte</b><button type="submit">Sichern</button></div><div class="sheet-body">
     <label class="f">Personen im Haushalt</label><input class="in" name="persons" type="number" min="1" max="20" value="${S.persons}">
     <label class="f">Vorrat für wie viele Tage?</label><input class="in" name="days" type="number" min="1" max="90" value="${S.days}">
     <p class="hint">Das BBK empfiehlt einen Vorrat für 10 Tage.</p>
@@ -1526,6 +1553,8 @@ async function stockAct(act, el) {
   switch (act) {
     case 'st-area': state.stockArea = el.dataset.area; ls.set('ep.stockArea', state.stockArea); return render();
     case 'st-settings': return openSheet(stockSettingsHtml());
+    case 'st-plus': return stockStep(el.dataset.id, 1);
+    case 'st-minus': return stockStep(el.dataset.id, -1);
     case 'st-scan': return stockScan();
     case 'st-new': {
       const area = el.dataset.area || (state.stockArea === 'lebensmittel' ? 'lebensmittel' : 'hausapotheke');
@@ -1570,7 +1599,7 @@ async function stockAct(act, el) {
       });
       return;
     }
-    case 'st-buy': { const n = addToShopping([`${el.dataset.name} (Notvorrat)`]); return toast(n ? 'Auf der Einkaufsliste' : 'Steht schon auf der Einkaufsliste'); }
+    case 'st-buy': { const n = addToShopping([`${el.dataset.name} (Vorrat)`]); return toast(n ? 'Auf der Einkaufsliste' : 'Steht schon auf der Einkaufsliste'); }
     case 'st-buymissing': {
       const miss = stockMissing(); if (!miss.length) return;
       const n = addToShopping(miss); return toast(n ? `${n} Einträge auf die Einkaufsliste` : 'Steht schon alles auf der Einkaufsliste');
@@ -1617,15 +1646,15 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 async function doBackup() {
-  const data = { app: 'essensplaner', version: 1, exported_at: new Date().toISOString(),
+  const data = { app: 'haushaltsplaner', version: 1, exported_at: new Date().toISOString(),
     dishes: await store.dishes(), plan: await store.plan('1900-01-01', '2999-12-31'), catalog: await store.catalog(),
     stock_items: await store.stockItems(), stock_batches: await store.stockBatches(), stock_settings: state.stockSet };
-  download(`Essensplaner-Sicherung-${iso(new Date())}.json`, JSON.stringify(data, null, 1), 'application/json');
+  download(`Haushaltsplaner-Sicherung-${iso(new Date())}.json`, JSON.stringify(data, null, 1), 'application/json');
   toast(`Gesichert: ${data.dishes.length} Gerichte`);
 }
 async function doRestore(file) {
   let data; try { data = JSON.parse(await file.text()); } catch { return toast('Datei ist keine gültige Sicherung'); }
-  if (data.app !== 'essensplaner' || !Array.isArray(data.dishes)) return toast('Datei ist keine Essensplaner-Sicherung');
+  if (!['essensplaner', 'haushaltsplaner'].includes(data.app) || !Array.isArray(data.dishes)) return toast('Datei ist keine Haushaltsplaner-Sicherung');
   restorePending = data;
   openSheet(`<div class="sheet"><div class="sheet-head"><button data-act="close">Abbrechen</button><b>Sicherung laden</b><span></span></div><div class="sheet-body">
     <p>Sicherung vom <b>${esc(new Date(data.exported_at).toLocaleString('de-DE'))}</b> mit <b>${data.dishes.length} Gerichten</b>.</p>
@@ -1873,7 +1902,7 @@ document.addEventListener('click', async ev => {
       return;
     }
     case 'restore': return $('#file-backup').click();
-    case 'csvtemplate': return download('Essensplaner-Vorlage.csv', csvTemplate(), 'text/csv;charset=utf-8');
+    case 'csvtemplate': return download('Haushaltsplaner-Vorlage.csv', csvTemplate(), 'text/csv;charset=utf-8');
     case 'csvimport': return $('#file-csv').click();
     case 'restore-merge': return applyRestore(false);
     case 'restore-replace': return applyRestore(true);
@@ -2021,7 +2050,7 @@ document.addEventListener('visibilitychange', async () => {
 // ── Login & Start ──────────────────────────────────────────
 function loginView(msg = '') {
   $('#tabs').hidden = true;
-  $('#app').innerHTML = `<form class="login" id="loginform"><h1>Essensplaner</h1><p class="hint">Mit dem Familien-Zugang anmelden.</p>
+  $('#app').innerHTML = `<form class="login" id="loginform"><h1>Haushaltsplaner</h1><p class="hint">Mit dem Familien-Zugang anmelden.</p>
     <label class="f">E-Mail</label><input class="in" name="email" type="email" autocomplete="username" required>
     <label class="f">Passwort</label><input class="in" name="pw" type="password" autocomplete="current-password" required>
     ${msg ? `<p class="hint" style="color:var(--danger)">${esc(msg)}</p>` : ''}

@@ -1,6 +1,6 @@
 {
-  "name": "Essensplaner",
-  "short_name": "Essensplaner",
+  "name": "Haushaltsplaner",
+  "short_name": "Haushaltsplaner",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

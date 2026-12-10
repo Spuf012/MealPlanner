@@ -1,4 +1,4 @@
-# Essensplaner – Einrichtung
+# Haushaltsplaner – Einrichtung
 
 Die App ist eine Web-App. Sie läuft auf iPhone, iPad und Mac und muss nicht neu installiert werden.
 Ohne Supabase-Daten läuft sie im **Testmodus**: Die Daten bleiben dann nur auf dem jeweiligen Gerät.
@@ -51,7 +51,7 @@ Beides findest du in der App unter **⚙︎ Einstellungen**.
 - **Ergänzen:** Nichts wird gelöscht.
 - **Alles ersetzen:** Die aktuellen Daten werden durch die Sicherung ersetzt.
 
-**Gerichte per CSV:** Mit **Vorlage laden** bekommst du die Datei `Essensplaner-Vorlage.csv`. Öffne sie in Excel oder Numbers, trage eine Zeile pro Gericht ein und speichere sie wieder als CSV. Danach liest **CSV einlesen** sie ein. Gerichte, deren Name schon existiert, werden übersprungen.
+**Gerichte per CSV:** Mit **Vorlage laden** bekommst du die Datei `Haushaltsplaner-Vorlage.csv`. Öffne sie in Excel oder Numbers, trage eine Zeile pro Gericht ein und speichere sie wieder als CSV. Danach liest **CSV einlesen** sie ein. Gerichte, deren Name schon existiert, werden übersprungen.
 
 | Spalte | Beispiel | Hinweis |
 |---|---|---|
@@ -65,8 +65,8 @@ Beides findest du in der App unter **⚙︎ Einstellungen**.
 
 Bekannte Einheiten: g, kg, ml, l, Stk, EL, TL, Prise, Pck, Dose, Bund, Zehe, Scheibe. Statt `|` geht auch ein Zeilenumbruch in der Zelle (Excel: Alt + Enter, Numbers: ⌥ + Enter).
 
-## 6. Notvorrat
-Der Reiter **Notvorrat** orientiert sich an der Checkliste des BBK (Vorrat für 10 Tage).
+## 6. Vorräte
+Der Reiter **Vorräte** orientiert sich an der Checkliste des BBK (Vorrat für 10 Tage).
 - **Lebensmittel:** Pro BBK-Gruppe siehst du, wie viel Soll (je nach Personen und Tagen) und wie viel Ist vorhanden ist. Damit eine Packung mitzählt, gibst du den Inhalt je Einheit an (z. B. Dose = 400 g) oder erfasst den Artikel direkt in kg bzw. l.
 - **Ausstattung:** Hausapotheke, Hygiene, Energieausfall, Brandschutz, Dokumente & Notgepäck. Die gestrichelten Vorschläge legst du mit einem Antippen an.
 - **Chargen:** Ein Artikel kann mehrere Einträge mit eigener Menge und eigenem MHD haben. Was bald abläuft, steht oben. Mit **−1** buchst du einen Artikel als verbraucht aus, mit 🛒 kommt er auf die Einkaufsliste.
