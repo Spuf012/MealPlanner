@@ -284,9 +284,9 @@ const CONFIG = {
 
 // Test-Funktion „Alle Gerichte löschen“ in den Einstellungen – später auf false setzen
 const SHOW_DELETE_ALL = true;
-const APP_VERSION = '2026-12-10.1';
+const APP_VERSION = '2026-12-20.1';
 const SLOTS = [['mittag', 'Mittag'], ['abend', 'Abend']];
-const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe'];
+const UNITS = ['', 'g', 'kg', 'ml', 'l', 'Stk', 'EL', 'TL', 'Prise', 'Pck', 'Dose', 'Bund', 'Zehe', 'Scheibe', 'Schluck'];
 const CAT_GROUPS = [
   ['Hauptzutat', ['Fleisch', 'Geflügel', 'Fisch', 'Vegetarisch', 'Vegan']],
   ['Art', ['Pasta', 'Pizza', 'Burger', 'OnePot', 'Suppe', 'Eintopf', 'Auflauf', 'Ofengericht', 'Schmorgericht', 'Airfryer', 'Salat', 'Reis', 'Kartoffeln', 'Grillen', 'Soße', 'Beilagen', 'Snack', 'Brot/Abendbrot', 'Frühstück', 'Süßes/Dessert']],
@@ -1026,7 +1026,7 @@ const UNIT_MAP = {
   'el': 'EL', 'el.': 'EL', 'esslöffel': 'EL', 'essl.': 'EL', 'tl': 'TL', 'tl.': 'TL', 'teelöffel': 'TL',
   'prise': 'Prise', 'prisen': 'Prise', 'pck': 'Pck', 'pck.': 'Pck', 'päckchen': 'Pck', 'packung': 'Pck', 'packungen': 'Pck', 'pkt.': 'Pck', 'pkt': 'Pck',
   'dose': 'Dose', 'dosen': 'Dose', 'bund': 'Bund', 'zehe': 'Zehe', 'zehen': 'Zehe', 'scheibe': 'Scheibe', 'scheiben': 'Scheibe',
-  'stk': 'Stk', 'stk.': 'Stk', 'stück': 'Stk',
+  'stk': 'Stk', 'stk.': 'Stk', 'stück': 'Stk', 'schluck': 'Schluck', 'schlucke': 'Schluck', 'schlückchen': 'Schluck',
 };
 const OTHER_UNITS = ['becher', 'glas', 'gläser', 'tasse', 'tassen', 'msp', 'msp.', 'messerspitze', 'handvoll', 'schuss', 'spritzer', 'kopf', 'köpfe', 'stange', 'stangen', 'zweig', 'zweige', 'blatt', 'blätter', 'würfel', 'tüte', 'tüten', 'beutel', 'flasche', 'knolle', 'knollen', 'stiel', 'stiele', 'tropfen', 'tube'];
 // typische Vorratsartikel → Gewürze/Vorrat (siehe Erfassungsregeln)
@@ -1709,7 +1709,7 @@ function parseCSV(text) {
 }
 function parseIngredients(txt) {
   const unitMap = new Map(UNITS.filter(Boolean).map(u => [u.toLowerCase(), u]));
-  for (const [a, b] of [['gramm', 'g'], ['stück', 'Stk'], ['stk.', 'Stk'], ['liter', 'l'], ['päckchen', 'Pck'], ['pck.', 'Pck'], ['dosen', 'Dose'], ['zehen', 'Zehe'], ['scheiben', 'Scheibe']]) unitMap.set(a, b);
+  for (const [a, b] of [['gramm', 'g'], ['stück', 'Stk'], ['stk.', 'Stk'], ['liter', 'l'], ['päckchen', 'Pck'], ['pck.', 'Pck'], ['dosen', 'Dose'], ['zehen', 'Zehe'], ['scheiben', 'Scheibe'], ['schlucke', 'Schluck']]) unitMap.set(a, b);
   return String(txt || '').split(/\s*[|\n]\s*/).map(x => x.trim()).filter(Boolean).map(x => {
     let optional = false;
     x = x.replace(/\s*\((optional|opt\.?)\)\s*$/i, () => { optional = true; return ''; }).trim();
